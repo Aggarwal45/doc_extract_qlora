@@ -1,0 +1,75 @@
+{
+  "best_global_step": 38,
+  "best_metric": 0.04607715085148811,
+  "best_model_checkpoint": "/content/drive/MyDrive/doc-extract/smoke/checkpoint-38",
+  "epoch": 1.0,
+  "eval_steps": 50,
+  "global_step": 38,
+  "is_hyper_param_search": false,
+  "is_local_process_zero": true,
+  "is_world_process_zero": true,
+  "log_history": [
+    {
+      "entropy": 0.05850729793310165,
+      "epoch": 0.26666666666666666,
+      "grad_norm": 0.2323509305715561,
+      "learning_rate": 0.0001819152044288992,
+      "loss": 0.08154265284538269,
+      "mean_token_accuracy": 0.982278972864151,
+      "num_tokens": 45517.0,
+      "step": 10
+    },
+    {
+      "entropy": 0.0472952354233712,
+      "epoch": 0.5333333333333333,
+      "grad_norm": 0.3254353106021881,
+      "learning_rate": 0.00010871557427476583,
+      "loss": 0.04275002479553223,
+      "mean_token_accuracy": 0.9907536685466767,
+      "num_tokens": 90134.0,
+      "step": 20
+    },
+    {
+      "entropy": 0.03911715094000101,
+      "epoch": 0.8,
+      "grad_norm": 0.5058670043945312,
+      "learning_rate": 2.9289321881345254e-05,
+      "loss": 0.0448473870754242,
+      "mean_token_accuracy": 0.9899217322468757,
+      "num_tokens": 135162.0,
+      "step": 30
+    },
+    {
+      "epoch": 1.0,
+      "eval_entropy": 0.04410500199689219,
+      "eval_loss": 0.04607715085148811,
+      "eval_mean_token_accuracy": 0.9899517595767975,
+      "eval_num_tokens": 168782.0,
+      "eval_runtime": 17.3617,
+      "eval_samples_per_second": 5.529,
+      "eval_steps_per_second": 2.765,
+      "step": 38
+    }
+  ],
+  "logging_steps": 10,
+  "max_steps": 38,
+  "num_input_tokens_seen": 0,
+  "num_train_epochs": 1,
+  "save_steps": 100,
+  "stateful_callbacks": {
+    "TrainerControl": {
+      "args": {
+        "should_epoch_stop": false,
+        "should_evaluate": false,
+        "should_log": false,
+        "should_save": true,
+        "should_training_stop": true
+      },
+      "attributes": {}
+    }
+  },
+  "total_flos": 1483361386893312.0,
+  "train_batch_size": 2,
+  "trial_name": null,
+  "trial_params": null
+}

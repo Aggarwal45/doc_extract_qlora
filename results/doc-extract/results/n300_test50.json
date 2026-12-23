@@ -1,0 +1,74 @@
+{
+  "n_docs": 50,
+  "json_validity": 1.0,
+  "doc_exact_match": 0.8,
+  "doc_strict_exact_match": 0.64,
+  "micro": {
+    "precision": 0.95,
+    "recall": 0.95,
+    "f1": 0.9500000000000001,
+    "tp": 190,
+    "fp": 10,
+    "fn": 10
+  },
+  "overall_score": 0.9500000000000001,
+  "per_field": {
+    "company": {
+      "exact_match": 0.94,
+      "strict_exact_match": 0.94,
+      "precision": 0.94,
+      "recall": 0.94,
+      "f1": 0.94,
+      "tp": 47,
+      "fp": 3,
+      "fn": 3
+    },
+    "date": {
+      "exact_match": 0.96,
+      "strict_exact_match": 0.96,
+      "precision": 0.96,
+      "recall": 0.96,
+      "f1": 0.96,
+      "tp": 48,
+      "fp": 2,
+      "fn": 2
+    },
+    "address": {
+      "exact_match": 0.9,
+      "strict_exact_match": 0.76,
+      "precision": 0.9,
+      "recall": 0.9,
+      "f1": 0.9,
+      "tp": 45,
+      "fp": 5,
+      "fn": 5
+    },
+    "total": {
+      "exact_match": 1.0,
+      "strict_exact_match": 0.98,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 50,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "overall_f1_ci": {
+    "lower": 0.92,
+    "upper": 0.975,
+    "level": 0.95,
+    "n_boot": 1000,
+    "seed": 42
+  },
+  "run_name": "n300_test50",
+  "pred_file": "results/n300_test.jsonl",
+  "gold_file": "data/test.jsonl",
+  "limit": 50,
+  "missing_predictions": 0,
+  "latency_s": {
+    "mean": 1.668348,
+    "median": 1.6467,
+    "n": 50
+  }
+}

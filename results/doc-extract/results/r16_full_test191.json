@@ -1,0 +1,74 @@
+{
+  "n_docs": 191,
+  "json_validity": 1.0,
+  "doc_exact_match": 0.8691099476439791,
+  "doc_strict_exact_match": 0.7068062827225131,
+  "micro": {
+    "precision": 0.9633507853403142,
+    "recall": 0.9633507853403142,
+    "f1": 0.9633507853403142,
+    "tp": 736,
+    "fp": 28,
+    "fn": 28
+  },
+  "overall_score": 0.9633507853403142,
+  "per_field": {
+    "company": {
+      "exact_match": 0.9685863874345549,
+      "strict_exact_match": 0.9685863874345549,
+      "precision": 0.9685863874345549,
+      "recall": 0.9685863874345549,
+      "f1": 0.9685863874345549,
+      "tp": 185,
+      "fp": 6,
+      "fn": 6
+    },
+    "date": {
+      "exact_match": 0.9947643979057592,
+      "strict_exact_match": 0.9790575916230366,
+      "precision": 0.9947643979057592,
+      "recall": 0.9947643979057592,
+      "f1": 0.9947643979057592,
+      "tp": 190,
+      "fp": 1,
+      "fn": 1
+    },
+    "address": {
+      "exact_match": 0.9109947643979057,
+      "strict_exact_match": 0.7696335078534031,
+      "precision": 0.9109947643979057,
+      "recall": 0.9109947643979057,
+      "f1": 0.9109947643979057,
+      "tp": 174,
+      "fp": 17,
+      "fn": 17
+    },
+    "total": {
+      "exact_match": 0.9790575916230366,
+      "strict_exact_match": 0.9633507853403142,
+      "precision": 0.9790575916230366,
+      "recall": 0.9790575916230366,
+      "f1": 0.9790575916230366,
+      "tp": 187,
+      "fp": 4,
+      "fn": 4
+    }
+  },
+  "overall_f1_ci": {
+    "lower": 0.9489528795811518,
+    "upper": 0.9764397905759162,
+    "level": 0.95,
+    "n_boot": 1000,
+    "seed": 42
+  },
+  "run_name": "r16_full_test191",
+  "pred_file": "results/r16_full_test.jsonl",
+  "gold_file": "data/test.jsonl",
+  "limit": null,
+  "missing_predictions": 0,
+  "latency_s": {
+    "mean": 1.6685350785340314,
+    "median": 1.6747,
+    "n": 191
+  }
+}

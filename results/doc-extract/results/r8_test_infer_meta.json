@@ -1,0 +1,16 @@
+{
+  "run_name": "r8",
+  "adapter": "/content/drive/MyDrive/doc-extract/r8/adapter",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "split": "test",
+  "n_docs": 191,
+  "batch_size": 8,
+  "max_new_tokens": 256,
+  "max_seq_length": 1024,
+  "answer_reserve_tokens": 128,
+  "load_in_4bit": true,
+  "device": "Tesla T4",
+  "wall_time_this_session_s": 308.3,
+  "truncated_prompts": 1,
+  "finish_length": 0
+}

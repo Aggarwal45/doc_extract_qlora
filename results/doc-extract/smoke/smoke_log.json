@@ -1,0 +1,63 @@
+{
+  "run_name": "smoke",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "rank": 16,
+  "lora_alpha": 32,
+  "lora_dropout": 0.05,
+  "lr": 0.0002,
+  "epochs": 1.0,
+  "n_train": 300,
+  "n_val": 96,
+  "truncated_train": 1,
+  "truncated_val": 0,
+  "max_seq_length": 1024,
+  "effective_batch": 8,
+  "eval_steps": 50,
+  "save_steps": 100,
+  "seed": 42,
+  "split_fingerprints": {
+    "train": "1cdb9b1f417033cb",
+    "val": "f4b70cfdd312ed78"
+  },
+  "gpu": "Tesla T4",
+  "global_step": 38,
+  "max_steps": 38,
+  "train": [
+    {
+      "step": 10,
+      "epoch": 0.26666666666666666,
+      "loss": 0.08154265284538269,
+      "learning_rate": 0.0001819152044288992
+    },
+    {
+      "step": 20,
+      "epoch": 0.5333333333333333,
+      "loss": 0.04275002479553223,
+      "learning_rate": 0.00010871557427476583
+    },
+    {
+      "step": 30,
+      "epoch": 0.8,
+      "loss": 0.0448473870754242,
+      "learning_rate": 2.9289321881345254e-05
+    }
+  ],
+  "eval": [
+    {
+      "step": 38,
+      "epoch": 1.0,
+      "eval_loss": 0.04607715085148811
+    },
+    {
+      "step": 38,
+      "epoch": 1.0,
+      "eval_loss": 0.04607715085148811
+    }
+  ],
+  "best_eval_loss": 0.04607715085148811,
+  "best_checkpoint": "/content/drive/MyDrive/doc-extract/smoke/checkpoint-38",
+  "final_eval_loss": 0.04607715085148811,
+  "train_minutes_this_session": 3.8,
+  "adapter_dir": "/content/drive/MyDrive/doc-extract/smoke/adapter",
+  "overfitting_check": "val loss: min 0.0461 at step 38, last 0.0461 at step 38; val loss did not rise after its minimum"
+}

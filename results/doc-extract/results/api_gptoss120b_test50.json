@@ -1,0 +1,74 @@
+{
+  "n_docs": 50,
+  "json_validity": 1.0,
+  "doc_exact_match": 0.62,
+  "doc_strict_exact_match": 0.3,
+  "micro": {
+    "precision": 0.895,
+    "recall": 0.895,
+    "f1": 0.895,
+    "tp": 179,
+    "fp": 21,
+    "fn": 21
+  },
+  "overall_score": 0.895,
+  "per_field": {
+    "company": {
+      "exact_match": 0.76,
+      "strict_exact_match": 0.76,
+      "precision": 0.76,
+      "recall": 0.76,
+      "f1": 0.76,
+      "tp": 38,
+      "fp": 12,
+      "fn": 12
+    },
+    "date": {
+      "exact_match": 0.98,
+      "strict_exact_match": 0.66,
+      "precision": 0.98,
+      "recall": 0.98,
+      "f1": 0.98,
+      "tp": 49,
+      "fp": 1,
+      "fn": 1
+    },
+    "address": {
+      "exact_match": 0.84,
+      "strict_exact_match": 0.68,
+      "precision": 0.84,
+      "recall": 0.84,
+      "f1": 0.8399999999999999,
+      "tp": 42,
+      "fp": 8,
+      "fn": 8
+    },
+    "total": {
+      "exact_match": 1.0,
+      "strict_exact_match": 0.94,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 50,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "overall_f1_ci": {
+    "lower": 0.855,
+    "upper": 0.935,
+    "level": 0.95,
+    "n_boot": 1000,
+    "seed": 42
+  },
+  "run_name": "api_gptoss120b_test50",
+  "pred_file": "results/api_gptoss120b_test.jsonl",
+  "gold_file": "data/test.jsonl",
+  "limit": 50,
+  "missing_predictions": 0,
+  "latency_s": {
+    "mean": 1.014242,
+    "median": 0.9878,
+    "n": 50
+  }
+}
