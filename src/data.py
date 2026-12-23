@@ -281,3 +281,37 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def split_fingerprint(path) -> str:
+    """Short hash of a split file's ids, texts and targets.
+
+    train.py/infer.py rebuild data/ in Colab (it is gitignored) and compare against
+    EXPECTED_FINGERPRINTS, so the fine-tuned model is guaranteed to be scored on exactly
+    the same test documents as the baselines.
+    """
+    h = hashlib.sha256()
+    for line in Path(path).open(encoding="utf-8"):
+        r = json.loads(line)
+        h.update((r["id"] + "\x1f" + r["text"] + "\x1f" + r["target"] + "\x1e").encode("utf-8"))
+    return h.hexdigest()[:16]
+
+
+# Fingerprints of the splits the baselines were scored on (computed locally on 2026-12-23).
+EXPECTED_FINGERPRINTS = {"train": "1cdb9b1f417033cb", "val": "f4b70cfdd312ed78", "test": "495e8013411919b6"}
+
+
+def ensure_splits(splits=("train", "val", "test")) -> None:
+    """Build data/*.jsonl if missing (e.g. fresh Colab clone), then verify the fingerprints."""
+    import subprocess
+    import sys
+
+    if not all((DATA_DIR / f"{s}.jsonl").exists() for s in splits):
+        print("data/ splits not found: building them with src.data (pinned dataset commits, seed 42)")
+        subprocess.run([sys.executable, "-m", "src.data", "--skip_tokens"], check=True)
+    for s in splits:
+        fp = split_fingerprint(DATA_DIR / f"{s}.jsonl")
+        if fp != EXPECTED_FINGERPRINTS[s]:
+            raise SystemExit(f"data/{s}.jsonl fingerprint {fp} != expected {EXPECTED_FINGERPRINTS[s]}: "
+                             "the split differs from the one the baselines were scored on. Stopping.")
+    print("data splits verified: " + ", ".join(f"{s}={EXPECTED_FINGERPRINTS[s]}" for s in splits))

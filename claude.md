@@ -23,7 +23,8 @@ Example output: {"company": "ABC Stores", "date": "2026-03-12", "total": "450.00
 ## 4. Scope (keep it small)
 - Text only. Use the dataset's OCR text. No OCR or vision pipeline.
 - One model: Qwen2.5-1.5B-Instruct. One task: about 4 fields (company, date, total, address).
-- Two baselines: (a) regex/rules, (b) few-shot API model via Groq (3 examples from the train split, test on the first 100 test docs).
+- Two baselines: (a) regex/rules, (b) few-shot API model via Groq (see Baselines in section 7 for the protocol as run:
+  2 examples from the train split, first 50 test docs).
 - At most two ablations (decided 2026-12-23; SROIE has only 668 train receipts after cleaning, so 500 vs 1500 is impossible):
   (a) LoRA rank 8 vs 16, both on the full 668-example train split;
   (b) training size 300 vs 668 examples, both at rank 16.
@@ -73,15 +74,24 @@ train.py must run unchanged in Colab: git clone, pip install, python train.py. S
 ### Baselines
 - baseline_regex.py: rule-based extractor, scored with eval.py.
 - baseline_api.py: Groq few-shot. Record latency and approximate cost per 1,000 documents.
+  Protocol as run (2026-12-23): model openai/gpt-oss-120b, 2 few-shot examples from train (seeded pick),
+  first 50 test docs in file order, reasoning effort low. max_tokens was 200 for 25 docs and 600 for the
+  other 25 (those hit the 200 limit, finish_reason=length, and were re-requested with --redo_truncated).
+  Result (results/phase2_summary.md): micro-F1 0.895 [0.855, 0.935] vs regex 0.825 [0.770, 0.880] on the
+  same 50 docs; paired bootstrap (1000 doc resamples, seed 42) API minus regex = +0.070, 95% CI
+  [+0.010, +0.130]. API is weaker on company (adds registration numbers), stronger on address and total.
 - Every baseline outputs the raw printed form of dates and totals (same as the training targets),
   so all methods do the same task and the strict exact-match column is comparable.
 
 ### Training (src/train.py)
 - Load Qwen2.5-1.5B-Instruct in 4-bit (bitsandbytes).
-- LoRA via peft: rank from CLI (start 16), alpha 32, dropout 0.05, target attention and MLP projections.
+- LoRA via peft: rank from CLI (start 16), alpha 2 x rank (decided 2026-12-23; = 32 at rank 16), dropout 0.05,
+  target attention and MLP projections. Max sequence length 1024; truncate the receipt text, never the target.
+  Chat template, loss on the assistant answer only. Eval on val every 50 steps, checkpoint every 100 steps.
 - Train with trl SFTTrainer: learning rate about 2e-4, 2-3 epochs, cosine schedule, small batch with gradient accumulation.
 - Log train and validation loss. Watch for overfitting (val loss rising while train loss falls).
-- CLI flags: --rank, --max_examples (for the 300-example smoke test), --output_dir, --epochs.
+- CLI flags: --rank, --lr, --epochs, --max_examples (300-example smoke test and ablation), --max_seq_length,
+  --output_dir, --run_name, --resume.
 - Always run the 300-example, 1-epoch smoke test before the full run.
 
 ### Inference and serving

@@ -1,7 +1,13 @@
-# Colab / Kaggle GPU training. Usage: pip install -r requirements-train.txt
--r requirements.txt
-torch
-accelerate>=0.33
-bitsandbytes>=0.43
-peft>=0.12
-trl>=0.10
+# Colab / Kaggle GPU training and inference. Usage: pip install -r requirements-train.txt
+# torch is NOT listed: use the CUDA build Colab preinstalls (reinstalling it is slow and can
+# break CUDA). The other versions are pinned because trl's API changes between releases; these
+# are the versions src/train.py was checked against on 2026-12-23 (SFTConfig fields, the
+# prompt-completion -> labels pipeline, completion-only loss) with `python -m src.train --check_data_only`.
+trl==1.20.0
+peft==0.22.0
+transformers==5.27.1
+accelerate==1.16.0
+bitsandbytes==0.51.0   # 4-bit NF4; needs a CUDA GPU (not exercised on the laptop check)
+datasets>=2.19
+huggingface_hub
+python-dateutil>=2.9

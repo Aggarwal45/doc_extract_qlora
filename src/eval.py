@@ -282,23 +282,30 @@ def main() -> None:
     ap.add_argument("--n_boot", type=int, default=1000, help="bootstrap resamples for the F1 CI (0 = off)")
     ap.add_argument("--seed", type=int, default=42, help="bootstrap seed")
     args = ap.parse_args()
+    evaluate_file(args.pred, args.gold, args.run_name, args.limit, args.n_boot, args.seed)
 
-    gold = load_gold(args.gold, args.limit)
-    preds, latencies = load_preds(args.pred, set(gold))
+
+def evaluate_file(pred: str, gold_path: str, run_name: str, limit: int | None = None,
+                  n_boot: int = 1000, seed: int = 42) -> dict:
+    """Score a predictions file, write results/<run_name>.json and print the table.
+    Used by the CLI above and by infer.py (so scoring is identical everywhere)."""
+    gold = load_gold(gold_path, limit)
+    preds, latencies = load_preds(pred, set(gold))
     missing = len(set(gold) - set(preds))
     if missing:
         print(f"warning: {missing} gold docs have no prediction (scored as invalid/empty)")
-    res = score(gold, preds, n_boot=args.n_boot, seed=args.seed)
-    res.update({"run_name": args.run_name, "pred_file": args.pred, "gold_file": args.gold,
-                "limit": args.limit, "missing_predictions": missing})
+    res = score(gold, preds, n_boot=n_boot, seed=seed)
+    res.update({"run_name": run_name, "pred_file": str(pred), "gold_file": str(gold_path),
+                "limit": limit, "missing_predictions": missing})
     if latencies:
         res["latency_s"] = {"mean": mean(latencies), "median": median(latencies), "n": len(latencies)}
 
     Path("results").mkdir(exist_ok=True)
-    out = Path("results") / f"{args.run_name}.json"
+    out = Path("results") / f"{run_name}.json"
     out.write_text(json.dumps(res, indent=2), encoding="utf-8")
-    print_table(args.run_name, res)
+    print_table(run_name, res)
     print(f"\nwrote {out}")
+    return res
 
 
 if __name__ == "__main__":

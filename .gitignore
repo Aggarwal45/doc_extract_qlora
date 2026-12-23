@@ -15,3 +15,6 @@ results/*.jsonl
 
 # Model weights (adapter goes to Hugging Face, not git)
 *.safetensors
+
+# Local training outputs (checkpoints/adapters go to Google Drive or Hugging Face)
+outputs/
