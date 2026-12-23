@@ -1,0 +1,11 @@
+# CPU serving of the fine-tuned model (app/api.py, scripts/benchmark_cpu.py).
+# Install CPU-only torch FIRST (the default PyPI wheel on Linux pulls ~2 GB of CUDA libraries):
+#   pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+# Same transformers/peft versions as training (requirements-train.txt), so the adapter loads as saved.
+transformers==5.27.1
+peft==0.22.0
+accelerate==1.16.0
+fastapi>=0.110
+uvicorn>=0.29
+python-dateutil>=2.9
+psutil>=5.9          # scripts/benchmark_cpu.py only (peak RAM)

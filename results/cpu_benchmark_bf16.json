@@ -1,0 +1,80 @@
+{
+  "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+  "logical_cores": 12,
+  "torch_threads": 10,
+  "torch": "2.16.0+cpu",
+  "dtype": "bfloat16",
+  "adapter_merged": true,
+  "n_docs": 5,
+  "load_s": 28.2,
+  "peak_rss_gb": 3.81,
+  "latency_s": {
+    "mean": 92.55,
+    "median": 91.76,
+    "min": 87.83,
+    "max": 99.76
+  },
+  "new_tokens_per_s": 0.87,
+  "valid_json": 5,
+  "fields_correct": "18/20",
+  "identical_to_colab_outputs": "4/5",
+  "fields_same_as_colab": "20/20",
+  "note": "first N receipts of data/test.jsonl, one request at a time; latency = model.generate wall time (prompt processing + generation); load_s includes reading the base model from the local HF cache",
+  "rows": [
+    {
+      "id": "X51007231365",
+      "latency_s": 99.756,
+      "prompt_tokens": 507,
+      "new_tokens": 75,
+      "valid": true,
+      "fields_correct": 3,
+      "same_as_colab": true,
+      "fields_same_as_colab": 4,
+      "output": "{\"company\": \"OLD TOWN KOPITAM SDN BHD\", \"date\": \"05 MAY 18\", \"address\": \"NO,35, JALAN KEBUDAYAAN 8, TAMAN UNIVERSITY,81300 SKUDAI, JOHOR\", \"total\": \"28.50\"}"
+    },
+    {
+      "id": "X00016469622",
+      "latency_s": 91.762,
+      "prompt_tokens": 429,
+      "new_tokens": 72,
+      "valid": true,
+      "fields_correct": 4,
+      "same_as_colab": false,
+      "fields_same_as_colab": 4,
+      "output": "{\"company\": \"YONGFATT ENTERPRISE\", \"date\": \"25/12/2018\", \"address\": \"NO 122.124 JALAN DEDAP 13 81100 JOHOR BAHRU\", \"total\": \"80.90\"}"
+    },
+    {
+      "id": "X51008030565",
+      "latency_s": 92.649,
+      "prompt_tokens": 406,
+      "new_tokens": 87,
+      "valid": true,
+      "fields_correct": 4,
+      "same_as_colab": true,
+      "fields_same_as_colab": 4,
+      "output": "{\"company\": \"RESTORAN WAN SHENG\", \"date\": \"04-04-2018\", \"address\": \"NO.2, JALAN TEMENGGUNG 19/9, SEKSYEN 9, BANDAR MAHKOTA CHERAS, 43200 CHERAS, SELANGOR\", \"total\": \"7.80\"}"
+    },
+    {
+      "id": "X51005663300",
+      "latency_s": 90.773,
+      "prompt_tokens": 379,
+      "new_tokens": 83,
+      "valid": true,
+      "fields_correct": 3,
+      "same_as_colab": true,
+      "fields_same_as_colab": 4,
+      "output": "{\"company\": \"LIM SENG THO HARDWARE TRADING\", \"date\": \"02/02/2018\", \"address\": \"NO 7, SIMPANG OFF BATU VILLAGE, JALAN IPOH BATU 5, 51200 KUATA LUMPUR MALAYSIA\", \"total\": \"7.00\"}"
+    },
+    {
+      "id": "X51006401845",
+      "latency_s": 87.826,
+      "prompt_tokens": 375,
+      "new_tokens": 84,
+      "valid": true,
+      "fields_correct": 4,
+      "same_as_colab": true,
+      "fields_same_as_colab": 4,
+      "output": "{\"company\": \"BUY SELL TRADE SDN. BHD.\", \"date\": \"04/02/2017\", \"address\": \"2 & 2A, JALAN KASUARINA 1/KS 7, BANDAR BOTANIK, 41200 KLANG, SELANGOR\", \"total\": \"26.90\"}"
+    }
+  ]
+}

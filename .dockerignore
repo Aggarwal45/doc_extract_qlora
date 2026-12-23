@@ -1,0 +1,13 @@
+# Only src/, app/api.py and requirements-serve.txt are needed in the image.
+.git
+.venv
+.env
+.pytest_cache
+**/__pycache__
+data/
+results/
+outputs/
+adapter_best/
+*.safetensors
+tests/
+notebooks/

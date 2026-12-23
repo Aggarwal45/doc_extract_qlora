@@ -154,3 +154,70 @@ and `requirements-train.txt` except bitsandbytes):
 ```bash
 python -m src.train --run_name check --check_data_only
 ```
+
+## Serving (API, demo, Docker)
+
+The final adapter is `r16_full` (checkpoint 100), in `adapter_best/adapter/` locally (not in git).
+
+**API** (`app/api.py`): `POST /extract` with `{"text": "<receipt OCR text>"}`. It runs on CPU: the
+adapter was trained on a 4-bit base, but 4-bit bitsandbytes needs an NVIDIA GPU, so the base model
+is loaded unquantised and the adapter is merged into it.
+
+```bash
+pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-serve.txt
+ADAPTER_PATH=adapter_best/adapter uvicorn app.api:app --port 8000      # PowerShell: $env:ADAPTER_PATH="adapter_best/adapter"
+```
+
+Example response (real CPU output for test receipt X00016469622, the demo's first sample). `fields`
+has the date as ISO and the total with 2 decimals (eval.py's parsers); `raw` is what the model
+printed. Output that is not a JSON object returns HTTP 502 with the raw model output.
+
+```json
+{
+  "fields": {"company": "YONGFATT ENTERPRISE", "date": "2018-12-25",
+             "address": "NO 122.124 JALAN DEDAP 13 81100 JOHOR BAHRU", "total": "80.90"},
+  "raw":    {"company": "YONGFATT ENTERPRISE", "date": "25/12/2018",
+             "address": "NO 122.124 JALAN DEDAP 13 81100 JOHOR BAHRU", "total": "80.90"},
+  "warnings": [], "prompt_truncated": false, "new_tokens": 72, "latency_s": 40.096
+}
+```
+
+**CPU speed: slow.** Measured with `python -m scripts.benchmark_cpu` (the API's own model code, one
+request at a time, first 5 test receipts) on a laptop with an Intel Core i5-1235U and 16 GB RAM:
+
+| setting | load time | latency per receipt (median, min to max) | generated tokens / s | peak RAM |
+|---|---|---|---|---|
+| float32 (default) | 31 s | 45.5 s (37.3 to 48.1) | 1.83 | 6.8 GB |
+| bfloat16 (`DTYPE=bfloat16`) | 28 s | 91.8 s (87.8 to 99.8) | 0.87 | 3.8 GB |
+| for comparison: Colab T4, 4-bit, batch 1 (Phase 4) | | 9.71 s (mean, 50 receipts) | | |
+
+- Generation is limited by memory bandwidth (every new token reads all the weights), so more CPU
+  threads barely help: 4 threads ran as fast as 10, 2 threads took 72 s. bfloat16 halves the memory
+  but is slower on CPUs without native bf16 instructions.
+- On these 5 receipts the CPU outputs gave the same field values as the scored Colab run (20/20
+  fields after normalisation; 1 of 5 outputs differs in one punctuation mark). That is a spot check,
+  not a re-evaluation of the test set. Files: `results/cpu_benchmark.json`, `results/cpu_benchmark_bf16.json`.
+
+**Demo** (`app/demo.py`, needs the API running): `streamlit run app/demo.py`. It has a text box, two
+sample test receipts (`app/samples.json`, the first two test receipts the model got fully right) and
+shows the normalised and raw JSON next to the dataset label. Set `API_URL` if the API is not on
+`http://localhost:8000`.
+
+**Docker** (API only, CPU):
+
+```bash
+docker build -t doc-extract-api .
+docker run --rm -p 8000:8000 -v "$(pwd)/adapter_best/adapter:/adapter:ro" -v hf-cache:/models/hf doc-extract-api
+```
+
+The base model (~3 GB) is downloaded into the `hf-cache` volume on first start. The container needs
+about 7 GB of RAM with float32; add `-e DTYPE=bfloat16` for about 4 GB (and half the speed).
+
+**Hugging Face upload** (`scripts/upload_adapter.py`): builds a model card from the result files.
+Preview first, then upload with a write token in `HF_TOKEN` (environment only):
+
+```bash
+python -m scripts.upload_adapter --repo_id <hf-username>/qwen2.5-1.5b-sroie-receipts-qlora --dry_run
+python -m scripts.upload_adapter --repo_id <hf-username>/qwen2.5-1.5b-sroie-receipts-qlora
+```

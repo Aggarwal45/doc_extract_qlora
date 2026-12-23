@@ -8,4 +8,5 @@ groq>=1.7               # few-shot API baseline; reasoning_effort + max_completi
 fastapi>=0.110          # Phase 5
 uvicorn>=0.29
 streamlit>=1.35
+huggingface_hub>=0.23   # scripts/upload_adapter.py
 pytest>=8.0

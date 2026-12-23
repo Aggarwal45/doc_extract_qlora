@@ -1,0 +1,27 @@
+{
+  "note": "First 2 receipts in data/test.jsonl (file order) on which r16_full got all 4 fields right in Phase 4. Chosen as demo examples, so they are not representative of errors. Source: SROIE (ICDAR 2019) OCR text; gold = dataset labels.",
+  "samples": [
+    {
+      "id": "X00016469622",
+      "test_index": 1,
+      "text": "TAN WOON YANN\nYONGFATT ENTERPRISE\n(JM0517726)\nNO 122.124 JALAN DEDAP 13\n81100 JOHOR BAHRU\nTEL 07-3523888\nGST ID: 000849813504\nSIMPLIFIED TAX INVOICE\nCASH\nDOC NO\nCS00031663\nDATE\n25/12/2018\nCASHIER\nUSER\nTIME\n12 31 00\nSALESPERSON\nREF.\nITEM\nQTY\nS/PRICE\nAMOUNT\nTAX\nE8318\n1\n80.91\n80.91\nSR\nELEGANT SCHTR BAG 15\nTOTAL QTY\n1\n80.91\nTOTAL SALES (EXCLUDING GST) :\n80.91\nDISCOUNT :\n0.00\nTOTAL GST :\n0.00\nROUNDING\n-0.01\nTOTAL SALES (INCLUSIVE OF GST) :\n80.90\nCASH :\n100.00\nCHANGE :\n19.10\nGST SUMMARY\nTAX CODE\n%\nAMT (RM)\nTAX (RM)\nSR\n0\n80.91\n0.00\nTOTAL :\n80.91\n0.00\nGOODS SOLD ARE NOT REFUNDABLE ONLY",
+      "gold": {
+        "company": "YONGFATT ENTERPRISE",
+        "date": "25/12/2018",
+        "address": "NO 122.124. JALAN DEDAP 13 81100 JOHOR BAHRU",
+        "total": "80.90"
+      }
+    },
+    {
+      "id": "X51008030565",
+      "test_index": 2,
+      "text": "RESTORAN WAN SHENG\n002043319-W\nNO.2, JALAN TEMENGGUNG 19/9,\nSEKSYEN 9, BANDAR MAHKOTA CHERAS,\n43200 CHERAS, SELANGOR\nGST REG NO: 001335787520\nTAX INVOICE\nINV NO.: 1076565\nCASHIER : THANDAR\nDATE\n: 04-04-2018 14:26:20\nDESCRIPTION\nQTY\nU.PRICE\nTOTAL\nTAX\nTEH (B)\n1\n1 X\n2.20\n2.20\nSR\nCHAM (B)\n1 X\n2.20\n2.20\nSR\nMILO (B)\n1 X\n2.80\n2.80\nSR\nTAKE AWAY\n3 X\n0.20\n0.60\nSR\nTOTAL QTY: 6\nTOTAL (EXCLUDING GST):\n7.37\nGST PAYABLE (6%):\n0.43\nTOTAL (INCLUSIVE OF GST):\n7.80\nTOTAL :\n7.80\nCASH :\n7.80\nGST SUMMARY\nAMOUNT(RM)\nTAX(RM)\nSR\n(@ 6%)\n7.37\n0.43",
+      "gold": {
+        "company": "RESTORAN WAN SHENG",
+        "date": "04-04-2018",
+        "address": "NO.2, JALAN TEMENGGUNG 19/9, SEKSYEN 9, BANDAR MAHKOTA CHERAS, 43200 CHERAS, SELANGOR",
+        "total": "7.80"
+      }
+    }
+  ]
+}
