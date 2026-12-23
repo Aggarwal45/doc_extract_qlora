@@ -1,0 +1,7 @@
+# Colab / Kaggle GPU training. Usage: pip install -r requirements-train.txt
+-r requirements.txt
+torch
+accelerate>=0.33
+bitsandbytes>=0.43
+peft>=0.12
+trl>=0.10

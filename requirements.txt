@@ -1,0 +1,11 @@
+# Laptop dependencies: data prep, evaluation, baselines, serving.
+# Training-only GPU deps (torch, bitsandbytes, peft, trl) are in requirements-train.txt
+# so the laptop install stays light; Colab installs both files.
+datasets>=2.19
+transformers>=4.44      # only the tokenizer is used locally (token-length stats); no torch needed
+python-dateutil>=2.9    # date normalisation in eval.py
+groq>=0.9               # few-shot API baseline (Phase 2)
+fastapi>=0.110          # Phase 5
+uvicorn>=0.29
+streamlit>=1.35
+pytest>=8.0
