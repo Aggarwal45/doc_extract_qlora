@@ -17,6 +17,11 @@ Metrics
   while an empty prediction is only an FN (abstaining is penalised less than guessing wrong).
 - micro P/R/F1: the same counts summed over all 4 fields. overall_score = micro F1.
 - doc_exact_match: share of documents with all 4 fields correct.
+- strict_exact_match (per field) / doc_strict_exact_match: same, but comparing the raw strings
+  with only leading/trailing whitespace stripped (no normalisation at all). Targets are the
+  printed form, so this shows how much of the normalised score depends on eval leniency.
+- overall_f1_ci: percentile bootstrap 95% CI for micro F1, resampling documents with
+  replacement (1000 resamples, seed 42 by default).
 
 Normalisation rules (applied to prediction and gold the same way)
 - text fields (company, address): uppercase, keep only letters and digits. This ignores
@@ -35,6 +40,7 @@ import argparse
 import calendar
 import datetime as dt
 import json
+import random
 import re
 from pathlib import Path
 from statistics import mean, median
@@ -136,39 +142,90 @@ def _prf(tp: int, fp: int, fn: int) -> dict:
     return {"precision": p, "recall": r, "f1": f1, "tp": tp, "fp": fp, "fn": fn}
 
 
-def score(gold: dict[str, dict], preds: dict[str, str]) -> dict:
+def strict_value(value) -> str:
+    """Strict form: the raw string with only leading/trailing whitespace removed.
+    No case, punctuation, date or amount leniency, so it measures whether the method
+    reproduced the value exactly as printed (the target format)."""
+    return "" if value is None else str(value).strip()
+
+
+def score_document(gold_fields: dict, raw_prediction) -> dict:
+    """Per-document counts. Kept separate so the bootstrap can resample documents."""
+    obj = parse_prediction(raw_prediction)
+    valid = obj is not None
+    obj = obj or {}
+    fields = {}
+    for f in FIELDS:
+        gv, pv = normalize(f, gold_fields.get(f)), normalize(f, obj.get(f))
+        ok = bool(gv) and pv == gv
+        gs = strict_value(gold_fields.get(f))
+        fields[f] = {
+            "exact": ok,
+            "strict": bool(gs) and strict_value(obj.get(f)) == gs,
+            "tp": int(bool(pv) and ok),
+            "fp": int(bool(pv) and not ok),
+            "fn": int(bool(gv) and not ok),
+        }
+    return {"valid": valid, "fields": fields}
+
+
+def micro_f1(doc_scores: list[dict]) -> float:
+    tp, fp, fn = (sum(d["fields"][f][k] for d in doc_scores for f in FIELDS) for k in ("tp", "fp", "fn"))
+    return _prf(tp, fp, fn)["f1"]
+
+
+def bootstrap_ci(doc_scores: list[dict], n_boot: int = 1000, seed: int = 42, level: float = 0.95) -> dict:
+    """Percentile bootstrap CI for micro F1.
+
+    Resample whole DOCUMENTS with replacement (not single fields): the 4 fields of a receipt
+    are not independent (e.g. a messy receipt tends to fail on several), so the document is
+    the unit of sampling. A fixed seed makes the interval reproducible.
+    """
+    rng = random.Random(seed)
+    n = len(doc_scores)
+    # Pre-sum micro counts per document so each resample is just additions.
+    per_doc = [tuple(sum(d["fields"][f][k] for f in FIELDS) for k in ("tp", "fp", "fn")) for d in doc_scores]
+    f1s = []
+    for _ in range(n_boot):
+        sample = [per_doc[i] for i in rng.choices(range(n), k=n)]
+        f1s.append(_prf(*(sum(c[j] for c in sample) for j in range(3)))["f1"])
+    f1s.sort()
+    alpha = (1 - level) / 2
+    return {"lower": _percentile(f1s, alpha), "upper": _percentile(f1s, 1 - alpha),
+            "level": level, "n_boot": n_boot, "seed": seed}
+
+
+def _percentile(sorted_vals: list[float], q: float) -> float:
+    """Linear-interpolation percentile (same as numpy's default)."""
+    pos = q * (len(sorted_vals) - 1)
+    lo = int(pos)
+    hi = min(lo + 1, len(sorted_vals) - 1)
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (pos - lo)
+
+
+def score(gold: dict[str, dict], preds: dict[str, str], n_boot: int = 1000, seed: int = 42) -> dict:
     """gold: id -> {field: value}; preds: id -> raw output string (ids may be missing)."""
     n = len(gold)
-    counts = {f: {"tp": 0, "fp": 0, "fn": 0, "exact": 0} for f in FIELDS}
-    valid = doc_exact = 0
-    for doc_id, g in gold.items():
-        obj = parse_prediction(preds.get(doc_id))
-        valid += obj is not None
-        obj = obj or {}
-        all_ok = True
-        for f in FIELDS:
-            gv, pv = normalize(f, g.get(f)), normalize(f, obj.get(f))
-            c = counts[f]
-            ok = bool(gv) and pv == gv
-            c["exact"] += ok
-            all_ok &= ok
-            if pv:
-                c["tp" if ok else "fp"] += 1
-            if gv and not ok:
-                c["fn"] += 1
-        doc_exact += all_ok
+    docs = [score_document(g, preds.get(doc_id)) for doc_id, g in gold.items()]
 
-    per_field = {f: {"exact_match": c["exact"] / n, **_prf(c["tp"], c["fp"], c["fn"])}
-                 for f, c in counts.items()}
-    micro = _prf(*(sum(counts[f][k] for f in FIELDS) for k in ("tp", "fp", "fn")))
-    return {
+    def total(f, k):
+        return sum(d["fields"][f][k] for d in docs)
+
+    per_field = {f: {"exact_match": total(f, "exact") / n, "strict_exact_match": total(f, "strict") / n,
+                     **_prf(total(f, "tp"), total(f, "fp"), total(f, "fn"))} for f in FIELDS}
+    micro = _prf(*(sum(total(f, k) for f in FIELDS) for k in ("tp", "fp", "fn")))
+    res = {
         "n_docs": n,
-        "json_validity": valid / n,
-        "doc_exact_match": doc_exact / n,
+        "json_validity": sum(d["valid"] for d in docs) / n,
+        "doc_exact_match": sum(all(d["fields"][f]["exact"] for f in FIELDS) for d in docs) / n,
+        "doc_strict_exact_match": sum(all(d["fields"][f]["strict"] for f in FIELDS) for d in docs) / n,
         "micro": micro,
         "overall_score": micro["f1"],
         "per_field": per_field,
     }
+    if n_boot:
+        res["overall_f1_ci"] = bootstrap_ci(docs, n_boot=n_boot, seed=seed)
+    return res
 
 
 # ---------------------------------------------------------------- IO
@@ -200,15 +257,20 @@ def load_preds(path, gold_ids) -> tuple[dict[str, str], list[float]]:
 
 def print_table(run_name: str, res: dict) -> None:
     print(f"\nrun: {run_name}   docs: {res['n_docs']}   JSON validity: {res['json_validity']:.3f}   "
-          f"doc exact match: {res['doc_exact_match']:.3f}")
-    print(f"{'field':<10}{'exact':>8}{'prec':>8}{'recall':>8}{'F1':>8}")
+          f"doc exact match: {res['doc_exact_match']:.3f}   doc strict exact: {res['doc_strict_exact_match']:.3f}")
+    print(f"{'field':<10}{'exact':>8}{'strict':>8}{'prec':>8}{'recall':>8}{'F1':>8}")
     for f, m in res["per_field"].items():
-        print(f"{f:<10}{m['exact_match']:>8.3f}{m['precision']:>8.3f}{m['recall']:>8.3f}{m['f1']:>8.3f}")
+        print(f"{f:<10}{m['exact_match']:>8.3f}{m['strict_exact_match']:>8.3f}"
+              f"{m['precision']:>8.3f}{m['recall']:>8.3f}{m['f1']:>8.3f}")
     mi = res["micro"]
-    print(f"{'micro':<10}{'':>8}{mi['precision']:>8.3f}{mi['recall']:>8.3f}{mi['f1']:>8.3f}")
+    print(f"{'micro':<10}{'':>16}{mi['precision']:>8.3f}{mi['recall']:>8.3f}{mi['f1']:>8.3f}")
+    if "overall_f1_ci" in res:
+        ci = res["overall_f1_ci"]
+        print(f"overall F1 {res['overall_score']:.3f}  {ci['level']:.0%} CI [{ci['lower']:.3f}, {ci['upper']:.3f}]"
+              f"  (bootstrap, {ci['n_boot']} doc resamples, seed {ci['seed']})")
     if "latency_s" in res:
         lat = res["latency_s"]
-        print(f"latency per doc: mean {lat['mean']:.3f}s, median {lat['median']:.3f}s")
+        print(f"latency per doc: mean {lat['mean'] * 1000:.2f} ms, median {lat['median'] * 1000:.2f} ms")
 
 
 def main() -> None:
@@ -217,6 +279,8 @@ def main() -> None:
     ap.add_argument("--gold", default="data/test.jsonl")
     ap.add_argument("--run_name", required=True)
     ap.add_argument("--limit", type=int, default=None, help="score only the first N gold docs")
+    ap.add_argument("--n_boot", type=int, default=1000, help="bootstrap resamples for the F1 CI (0 = off)")
+    ap.add_argument("--seed", type=int, default=42, help="bootstrap seed")
     args = ap.parse_args()
 
     gold = load_gold(args.gold, args.limit)
@@ -224,7 +288,7 @@ def main() -> None:
     missing = len(set(gold) - set(preds))
     if missing:
         print(f"warning: {missing} gold docs have no prediction (scored as invalid/empty)")
-    res = score(gold, preds)
+    res = score(gold, preds, n_boot=args.n_boot, seed=args.seed)
     res.update({"run_name": args.run_name, "pred_file": args.pred, "gold_file": args.gold,
                 "limit": args.limit, "missing_predictions": missing})
     if latencies:

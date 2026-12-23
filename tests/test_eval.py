@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from src.eval import normalize, parse_amount, parse_date, parse_prediction, score
+from src.eval import _percentile, normalize, parse_amount, parse_date, parse_prediction, score
 
 GOLD = {
     "d1": {"company": "ABC STORES SDN BHD", "date": "12/03/2018",
@@ -103,3 +103,86 @@ def test_unparseable_date_falls_back_to_text():
 ])
 def test_amount_formats_from_dataset(raw, out):
     assert parse_amount(raw) == out
+
+
+# ---------------------------------------------------------------- strict exact match
+
+def test_strict_exact_perfect_raw_copy():
+    res = score(GOLD, {k: pred(**v) for k, v in GOLD.items()})
+    assert res["doc_strict_exact_match"] == 1.0
+    assert all(m["strict_exact_match"] == 1.0 for m in res["per_field"].values())
+
+
+def test_strict_exact_has_no_leniency():
+    # Same surface-form predictions as above: normalised score is perfect, strict is not.
+    preds = {
+        "d1": pred(company="abc stores sdn. bhd.", date="2018-03-12",
+                   address="12 JALAN X 81100 JOHOR", total="450"),
+        "d2": pred(company="XYZ MART", date="1/1/19", address="NO 5, JALAN Y", total="$9.9"),
+    }
+    res = score(GOLD, preds)
+    assert res["overall_score"] == 1.0 and res["doc_exact_match"] == 1.0
+    assert res["doc_strict_exact_match"] == 0.0
+    strict = {f: m["strict_exact_match"] for f, m in res["per_field"].items()}
+    assert strict == {"company": 0.5, "date": 0.0, "address": 0.0, "total": 0.0}  # only d2 company is identical
+
+
+def test_strict_exact_ignores_only_outer_whitespace():
+    preds = {"d1": pred(**{**GOLD["d1"], "company": "  ABC STORES SDN BHD \n"}),   # outer spaces: still strict
+             "d2": pred(**{**GOLD["d2"], "company": "xyz mart"})}                  # case change: not strict
+    assert score(GOLD, preds)["per_field"]["company"]["strict_exact_match"] == 0.5
+
+
+def test_strict_exact_invalid_json_is_wrong():
+    res = score(GOLD, {"d1": "not json", "d2": pred(**GOLD["d2"])})
+    assert res["doc_strict_exact_match"] == 0.5
+
+
+# ---------------------------------------------------------------- bootstrap CI
+
+def _mixed_case(n=60, n_wrong=20):
+    """n docs; the first n_wrong have a wrong total, the rest are perfect."""
+    gold = {f"d{i}": {**GOLD["d1"], "company": f"SHOP {i}"} for i in range(n)}
+    preds = {k: pred(**({**v, "total": "1.00"} if i < n_wrong else v)) for i, (k, v) in enumerate(gold.items())}
+    return gold, preds
+
+
+def test_bootstrap_ci_perfect_is_degenerate():
+    ci = score(GOLD, {k: pred(**v) for k, v in GOLD.items()})["overall_f1_ci"]
+    assert ci["lower"] == ci["upper"] == 1.0
+
+
+def test_bootstrap_ci_contains_point_estimate_and_is_bounded():
+    gold, preds = _mixed_case()
+    res = score(gold, preds)
+    ci = res["overall_f1_ci"]
+    assert 0.0 <= ci["lower"] < res["overall_score"] < ci["upper"] <= 1.0
+    assert (ci["n_boot"], ci["seed"], ci["level"]) == (1000, 42, 0.95)
+
+
+def test_bootstrap_ci_is_reproducible_with_fixed_seed():
+    import random
+    gold, preds = _mixed_case()
+    a = score(gold, preds, seed=42)["overall_f1_ci"]
+    # The CI uses its own RNG, so global random state set by other code must not change it.
+    random.seed(123)
+    random.random()
+    b = score(gold, preds, seed=42)["overall_f1_ci"]
+    assert a == b
+
+
+def test_bootstrap_ci_narrows_with_more_documents():
+    small = score(*_mixed_case(n=30, n_wrong=10))["overall_f1_ci"]
+    large = score(*_mixed_case(n=300, n_wrong=100))["overall_f1_ci"]
+    assert large["upper"] - large["lower"] < small["upper"] - small["lower"]
+
+
+def test_bootstrap_can_be_disabled():
+    assert "overall_f1_ci" not in score(GOLD, {}, n_boot=0)
+
+
+def test_percentile_matches_linear_interpolation():
+    vals = [0.0, 1.0, 2.0, 3.0, 4.0]
+    assert _percentile(vals, 0.5) == 2.0
+    assert _percentile(vals, 0.1) == pytest.approx(0.4)
+    assert _percentile(vals, 0.0) == 0.0 and _percentile(vals, 1.0) == 4.0

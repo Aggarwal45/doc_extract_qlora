@@ -24,7 +24,9 @@ Example output: {"company": "ABC Stores", "date": "2026-03-12", "total": "450.00
 - Text only. Use the dataset's OCR text. No OCR or vision pipeline.
 - One model: Qwen2.5-1.5B-Instruct. One task: about 4 fields (company, date, total, address).
 - Two baselines: (a) regex/rules, (b) few-shot API model via Groq (3 examples from the train split, test on the first 100 test docs).
-- At most two ablations: LoRA rank (8 vs 16) and training size (500 vs 1500).
+- At most two ablations (decided 2026-12-23; SROIE has only 668 train receipts after cleaning, so 500 vs 1500 is impossible):
+  (a) LoRA rank 8 vs 16, both on the full 668-example train split;
+  (b) training size 300 vs 668 examples, both at rank 16.
 - Docker only if time remains.
 
 ## 5. Repo structure
@@ -51,10 +53,19 @@ train.py must run unchanged in Colab: git clone, pip install, python train.py. S
 - Convert each receipt to {"prompt": instruction + receipt text, "target": JSON string}.
 - Split BY DOCUMENT with a fixed seed: train / val / test, with no overlap. Add a check that fails if any document appears in two splits (this prevents leakage).
 - Save as JSONL. Print split sizes and 3 example rows.
+- Implemented (Phase 1): labels from jsdnrs/ICDAR2019-SROIE joined on doc id with full OCR lines from
+  buthaya/sroie (jsdnrs cuts OCR lines at the first comma). Official SROIE train/test leaks re-scanned
+  receipts, so receipts are pooled, deduplicated (same gold fields or same OCR text = one receipt) and
+  re-split 70/10/20 with seed 42: train=668, val=96, test=191. Suggested max sequence length: 1024.
+- Target format (decided 2026-12-23): targets keep dates and totals exactly as printed on the receipt
+  (e.g. "12 MAR 2018", "RM 15.40"), not ISO / plain numbers. eval.py normalises both sides when scoring.
 
 ### Evaluation (src/eval.py)
 - Input: predictions JSONL and gold JSONL.
 - Metrics: JSON validity rate, per-field exact match, field-level F1, overall score.
+- Also: strict exact match (raw string equality, only leading/trailing whitespace stripped; no case,
+  punctuation, date or amount leniency) and a bootstrap 95% CI for overall (micro) F1
+  (1000 document resamples, fixed seed).
 - Normalize dates and amounts before comparing, and document the rules.
 - Write results/<run_name>.json and print a table.
 - Unit tests (pytest) for: perfect prediction, missing field, invalid JSON, wrong value.
@@ -62,6 +73,8 @@ train.py must run unchanged in Colab: git clone, pip install, python train.py. S
 ### Baselines
 - baseline_regex.py: rule-based extractor, scored with eval.py.
 - baseline_api.py: Groq few-shot. Record latency and approximate cost per 1,000 documents.
+- Every baseline outputs the raw printed form of dates and totals (same as the training targets),
+  so all methods do the same task and the strict exact-match column is comparable.
 
 ### Training (src/train.py)
 - Load Qwen2.5-1.5B-Instruct in 4-bit (bitsandbytes).
@@ -73,7 +86,8 @@ train.py must run unchanged in Colab: git clone, pip install, python train.py. S
 
 ### Inference and serving
 - infer.py: load base model plus adapter, generate JSON for the test set, write predictions JSONL.
-- app/api.py: FastAPI endpoint POST /extract {"text": ...} returning JSON.
+- app/api.py: FastAPI endpoint POST /extract {"text": ...} returning JSON. The model outputs raw printed
+  values; the API applies eval.py's normaliser (ISO date, 2-decimal total) before returning results.
 - app/demo.py: Streamlit text box that calls the API.
 - Push the adapter to Hugging Face. Add Docker if time allows.
 
@@ -92,8 +106,8 @@ Finish and review each phase before starting the next.
 If time runs short: drop an ablation or Docker. Never drop the evaluation or baselines.
 
 ## 9. Results to report (fill with real numbers only)
-Table: method | JSON validity | field F1 | exact match | latency | cost per 1k docs
-Rows: regex, few-shot API model, fine-tuned model (rank 8, rank 16, 500 vs 1500 examples).
+Table: method | JSON validity | field F1 (95% CI) | exact match | strict exact match | latency | cost per 1k docs
+Rows: regex, few-shot API model, fine-tuned model (rank 8 / 668, rank 16 / 668, rank 16 / 300).
 Also: error analysis (which fields fail and why) and limitations (small dataset, one document type, text-only).
 
 ## 10. CV bullets (template, use only measured numbers)

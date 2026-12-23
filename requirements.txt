@@ -4,7 +4,7 @@
 datasets>=2.19
 transformers>=4.44      # only the tokenizer is used locally (token-length stats); no torch needed
 python-dateutil>=2.9    # date normalisation in eval.py
-groq>=0.9               # few-shot API baseline (Phase 2)
+groq>=1.7               # few-shot API baseline; reasoning_effort + max_completion_tokens checked on 1.7.0
 fastapi>=0.110          # Phase 5
 uvicorn>=0.29
 streamlit>=1.35

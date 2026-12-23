@@ -1,0 +1,74 @@
+{
+  "n_docs": 96,
+  "json_validity": 1.0,
+  "doc_exact_match": 0.4895833333333333,
+  "doc_strict_exact_match": 0.3541666666666667,
+  "micro": {
+    "precision": 0.8198433420365535,
+    "recall": 0.8177083333333334,
+    "f1": 0.8187744458930899,
+    "tp": 314,
+    "fp": 69,
+    "fn": 70
+  },
+  "overall_score": 0.8187744458930899,
+  "per_field": {
+    "company": {
+      "exact_match": 0.8333333333333334,
+      "strict_exact_match": 0.8229166666666666,
+      "precision": 0.8333333333333334,
+      "recall": 0.8333333333333334,
+      "f1": 0.8333333333333334,
+      "tp": 80,
+      "fp": 16,
+      "fn": 16
+    },
+    "date": {
+      "exact_match": 0.96875,
+      "strict_exact_match": 0.9479166666666666,
+      "precision": 0.9789473684210527,
+      "recall": 0.96875,
+      "f1": 0.9738219895287958,
+      "tp": 93,
+      "fp": 2,
+      "fn": 3
+    },
+    "address": {
+      "exact_match": 0.7604166666666666,
+      "strict_exact_match": 0.5520833333333334,
+      "precision": 0.7604166666666666,
+      "recall": 0.7604166666666666,
+      "f1": 0.7604166666666666,
+      "tp": 73,
+      "fp": 23,
+      "fn": 23
+    },
+    "total": {
+      "exact_match": 0.7083333333333334,
+      "strict_exact_match": 0.6666666666666666,
+      "precision": 0.7083333333333334,
+      "recall": 0.7083333333333334,
+      "f1": 0.7083333333333334,
+      "tp": 68,
+      "fp": 28,
+      "fn": 28
+    }
+  },
+  "overall_f1_ci": {
+    "lower": 0.7754569190600522,
+    "upper": 0.859375,
+    "level": 0.95,
+    "n_boot": 1000,
+    "seed": 42
+  },
+  "run_name": "regex_val96",
+  "pred_file": "results/regex_val.jsonl",
+  "gold_file": "data/val.jsonl",
+  "limit": null,
+  "missing_predictions": 0,
+  "latency_s": {
+    "mean": 0.00021270937456089692,
+    "median": 0.0001755499979481101,
+    "n": 96
+  }
+}
