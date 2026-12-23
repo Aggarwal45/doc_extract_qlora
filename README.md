@@ -5,6 +5,54 @@ from receipt OCR text (SROIE) as JSON, compared against a regex baseline and a f
 baseline (gpt-oss-120b on Groq). Full write-up comes in Phase 6; baseline results so far are in
 [results/phase2_summary.md](results/phase2_summary.md).
 
+## Results (SROIE test split)
+
+All rows scored with `src/eval.py`. Fine-tuned rows: `results/doc-extract/results/<run>_test191.json`
+and `<run>_test50.json` (QLoRA adapters on Qwen2.5-1.5B-Instruct, trained and run in Colab on a T4,
+greedy decoding). Baseline rows: `results/regex_test191.json`, `results/regex_test50.json`,
+`results/api_gptoss120b_test50.json`. The API baseline was run only on the first 50 test docs, so
+the first-50 block is the like-for-like comparison of all methods.
+
+| method | adapter weights | docs | JSON valid | overall F1 (95% CI) | doc exact | doc strict | latency / doc (mean) | cost / 1k docs |
+|---|---|---|---|---|---|---|---|---|
+| regex | - | 191 (all test) | 1.000 | 0.856 [0.830, 0.881] | 0.539 | 0.419 | 0.20 ms | $0 |
+| QLoRA rank 16, 668 receipts (`r16_full`) | checkpoint 100 | 191 (all test) | 1.000 | 0.963 [0.949, 0.976] | 0.869 | 0.707 | 1.67 s * | not measured |
+| QLoRA rank 8, 668 receipts (`r8`) | checkpoint 100 | 191 (all test) | 1.000 | 0.963 [0.949, 0.976] | 0.864 | 0.712 | 1.61 s * | not measured |
+| QLoRA rank 16, 300 receipts (`n300`) | final step 114 | 191 (all test) | 1.000 | 0.954 [0.938, 0.969] | 0.832 | 0.634 | 1.66 s * | not measured |
+| regex | - | first 50 | 1.000 | 0.825 [0.770, 0.880] | 0.500 | 0.440 | 0.21 ms | $0 |
+| openai/gpt-oss-120b (2-shot, Groq) | - | first 50 | 1.000 | 0.895 [0.855, 0.935] | 0.620 | 0.300 | 1.01 s | $0.2839 |
+| QLoRA rank 16, 668 receipts (`r16_full`) | checkpoint 100 | first 50 | 1.000 | 0.965 [0.940, 0.985] | 0.860 | 0.720 | 1.68 s * / 9.71 s (batch 1) | not measured |
+| QLoRA rank 8, 668 receipts (`r8`) | checkpoint 100 | first 50 | 1.000 | 0.965 [0.940, 0.985] | 0.860 | 0.720 | 1.62 s * | not measured |
+| QLoRA rank 16, 300 receipts (`n300`) | final step 114 | first 50 | 1.000 | 0.950 [0.920, 0.975] | 0.800 | 0.640 | 1.67 s * | not measured |
+
+Per-field F1 (normalised match):
+
+| method | docs | company | date | address | total |
+|---|---|---|---|---|---|
+| regex | 191 | 0.890 | 0.984 | 0.691 | 0.859 |
+| `r16_full` | 191 | 0.969 | 0.995 | 0.911 | 0.979 |
+| `r8` | 191 | 0.974 | 0.995 | 0.911 | 0.974 |
+| `n300` | 191 | 0.969 | 0.984 | 0.885 | 0.979 |
+| regex | first 50 | 0.900 | 0.960 | 0.620 | 0.820 |
+| gpt-oss-120b (2-shot) | first 50 | 0.760 | 0.980 | 0.840 | 1.000 |
+| `r16_full` | first 50 | 0.960 | 0.980 | 0.920 | 1.000 |
+| `r8` | first 50 | 0.960 | 0.980 | 0.920 | 1.000 |
+| `n300` | first 50 | 0.940 | 0.960 | 0.900 | 1.000 |
+
+Notes:
+- \* Fine-tuned latency is batch time / 8 at batch size 8 on a T4 (a throughput figure). `r16_full`
+  re-run at batch size 1 on the first 50 docs: 9.71 s mean per doc, with identical predictions
+  (0 of 50 differ). API latency is the API call's wall time; regex runs on a laptop CPU. The
+  hardware differs, so latency is not a like-for-like comparison.
+- Fine-tuned cost per 1k docs is not measured (free Colab T4; no GPU price applied). API cost:
+  see [results/phase2_summary.md](results/phase2_summary.md).
+- Adapter weights: the checkpoint recorded as `best_checkpoint` in each run's `_log.json`. In all
+  three runs the lowest validation loss fell on a step without a checkpoint (see "Which weights
+  are saved" below), so no adapter is the lowest-val-loss step.
+- `r16_full` and `r8` score the same on the first 50 docs, but 4 of their 50 predictions differ
+  (13 of 191). The 95% CIs of the three fine-tuned runs overlap; no paired test between them has
+  been run.
+
 ## Run on a laptop (data, evaluation, baselines)
 
 ```bash
