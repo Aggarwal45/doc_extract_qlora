@@ -1,223 +1,232 @@
 # doc-extract-qlora
 
-Fine-tuning Qwen2.5-1.5B-Instruct with QLoRA to extract `company`, `date`, `address` and `total`
-from receipt OCR text (SROIE) as JSON, compared against a regex baseline and a few-shot API
-baseline (gpt-oss-120b on Groq). Full write-up comes in Phase 6; baseline results so far are in
-[results/phase2_summary.md](results/phase2_summary.md).
+Fine-tuning a small open LLM to turn receipt OCR text into JSON. Qwen2.5-1.5B-Instruct was fine-tuned with
+QLoRA on 668 SROIE receipts to extract `company`, `date`, `address` and `total`. It reaches **0.963 micro-F1**
+on 191 held-out receipts, against 0.856 for a regex baseline. On the same 50 receipts it scores 0.965, against
+0.895 for a 2-shot gpt-oss-120b API baseline. A manual review of its 28 wrong fields found 11 caused by label
+noise and only 4 clear model mistakes.
 
-## Results (SROIE test split)
+- **Model (LoRA adapter):** https://huggingface.co/Alpha306/qwen2.5-1.5b-sroie-receipts-qlora
+- **Full results and error analysis:** [results/phase4_summary.md](results/phase4_summary.md)
+  (baselines: [results/phase2_summary.md](results/phase2_summary.md))
 
-All rows scored with `src/eval.py`. Fine-tuned rows: `results/doc-extract/results/<run>_test191.json`
-and `<run>_test50.json` (QLoRA adapters on Qwen2.5-1.5B-Instruct, trained and run in Colab on a T4,
-greedy decoding). Baseline rows: `results/regex_test191.json`, `results/regex_test50.json`,
-`results/api_gptoss120b_test50.json`. The API baseline was run only on the first 50 test docs, so
-the first-50 block is the like-for-like comparison of all methods.
+```json
+{"company": "YONGFATT ENTERPRISE", "date": "25/12/2018", "address": "NO 122.124 JALAN DEDAP 13 81100 JOHOR BAHRU", "total": "80.90"}
+```
+<sub>Real model output for test receipt X00016469622 (CPU run).</sub>
 
-| method | adapter weights | docs | JSON valid | overall F1 (95% CI) | doc exact | doc strict | latency / doc (mean) | cost / 1k docs |
-|---|---|---|---|---|---|---|---|---|
-| regex | - | 191 (all test) | 1.000 | 0.856 [0.830, 0.881] | 0.539 | 0.419 | 0.20 ms | $0 |
-| QLoRA rank 16, 668 receipts (`r16_full`) | checkpoint 100 | 191 (all test) | 1.000 | 0.963 [0.949, 0.976] | 0.869 | 0.707 | 1.67 s * | not measured |
-| QLoRA rank 8, 668 receipts (`r8`) | checkpoint 100 | 191 (all test) | 1.000 | 0.963 [0.949, 0.976] | 0.864 | 0.712 | 1.61 s * | not measured |
-| QLoRA rank 16, 300 receipts (`n300`) | final step 114 | 191 (all test) | 1.000 | 0.954 [0.938, 0.969] | 0.832 | 0.634 | 1.66 s * | not measured |
-| regex | - | first 50 | 1.000 | 0.825 [0.770, 0.880] | 0.500 | 0.440 | 0.21 ms | $0 |
-| openai/gpt-oss-120b (2-shot, Groq) | - | first 50 | 1.000 | 0.895 [0.855, 0.935] | 0.620 | 0.300 | 1.01 s | $0.2839 |
-| QLoRA rank 16, 668 receipts (`r16_full`) | checkpoint 100 | first 50 | 1.000 | 0.965 [0.940, 0.985] | 0.860 | 0.720 | 1.68 s * / 9.71 s (batch 1) | not measured |
-| QLoRA rank 8, 668 receipts (`r8`) | checkpoint 100 | first 50 | 1.000 | 0.965 [0.940, 0.985] | 0.860 | 0.720 | 1.62 s * | not measured |
-| QLoRA rank 16, 300 receipts (`n300`) | final step 114 | first 50 | 1.000 | 0.950 [0.920, 0.975] | 0.800 | 0.640 | 1.67 s * | not measured |
+## 1. Results
 
-Per-field F1 (normalised match):
+Test split of 191 receipts. The API baseline was run on the first 50 only, so the first-50 block is the
+like-for-like comparison. All methods produced valid JSON for every document.
 
-| method | docs | company | date | address | total |
-|---|---|---|---|---|---|
-| regex | 191 | 0.890 | 0.984 | 0.691 | 0.859 |
-| `r16_full` | 191 | 0.969 | 0.995 | 0.911 | 0.979 |
-| `r8` | 191 | 0.974 | 0.995 | 0.911 | 0.974 |
-| `n300` | 191 | 0.969 | 0.984 | 0.885 | 0.979 |
-| regex | first 50 | 0.900 | 0.960 | 0.620 | 0.820 |
-| gpt-oss-120b (2-shot) | first 50 | 0.760 | 0.980 | 0.840 | 1.000 |
-| `r16_full` | first 50 | 0.960 | 0.980 | 0.920 | 1.000 |
-| `r8` | first 50 | 0.960 | 0.980 | 0.920 | 1.000 |
-| `n300` | first 50 | 0.940 | 0.960 | 0.900 | 1.000 |
+| method | docs | micro-F1 (95% CI) | doc exact | doc strict |
+|---|---|---|---|---|
+| regex baseline | 191 | 0.856 [0.830, 0.881] | 0.539 | 0.419 |
+| **QLoRA r16, 668 receipts (`r16_full`)** | 191 | **0.963 [0.949, 0.976]** | 0.869 | 0.707 |
+| QLoRA r8, 668 receipts (`r8`) | 191 | 0.963 [0.949, 0.976] | 0.864 | 0.712 |
+| QLoRA r16, 300 receipts (`n300`) | 191 | 0.954 [0.938, 0.969] | 0.832 | 0.634 |
+| regex baseline | first 50 | 0.825 [0.770, 0.880] | 0.500 | 0.440 |
+| gpt-oss-120b, 2-shot (Groq) | first 50 | 0.895 [0.855, 0.935] | 0.620 | 0.300 |
+| **QLoRA r16, 668 receipts (`r16_full`)** | first 50 | **0.965 [0.940, 0.985]** | 0.860 | 0.720 |
+| QLoRA r8, 668 receipts (`r8`) | first 50 | 0.965 [0.940, 0.985] | 0.860 | 0.720 |
+| QLoRA r16, 300 receipts (`n300`) | first 50 | 0.950 [0.920, 0.975] | 0.800 | 0.640 |
 
-Notes:
-- \* Fine-tuned latency is batch time / 8 at batch size 8 on a T4 (a throughput figure). `r16_full`
-  re-run at batch size 1 on the first 50 docs: 9.71 s mean per doc, with identical predictions
-  (0 of 50 differ). API latency is the API call's wall time; regex runs on a laptop CPU. The
-  hardware differs, so latency is not a like-for-like comparison.
-- Fine-tuned cost per 1k docs is not measured (free Colab T4; no GPU price applied). API cost:
-  see [results/phase2_summary.md](results/phase2_summary.md).
-- Adapter weights: the checkpoint recorded as `best_checkpoint` in each run's `_log.json`. In all
-  three runs the lowest validation loss fell on a step without a checkpoint (see "Which weights
-  are saved" below), so no adapter is the lowest-val-loss step.
-- `r16_full` and `r8` score the same on the first 50 docs, but 4 of their 50 predictions differ
-  (13 of 191). The 95% CIs of the three fine-tuned runs overlap; no paired test between them has
-  been run.
+*Doc exact* = all 4 fields correct after normalisation. *Doc strict* = all 4 identical to the label as raw strings.
+`r16_full` per-field F1 (191 docs): company 0.969, date 0.995, address 0.911, total 0.979.
 
-## Run on a laptop (data, evaluation, baselines)
+**Paired bootstrap of the micro-F1 difference.** 1000 resamples of whole documents, seed 42; both systems are
+scored on the same resample.
+
+| comparison | docs | difference | 95% CI |
+|---|---|---|---|
+| r16_full minus regex | 191 | +0.107 | [+0.084, +0.130] |
+| r16_full minus regex | 50 | +0.140 | [+0.085, +0.190] |
+| r16_full minus gpt-oss-120b | 50 | +0.070 | [+0.035, +0.110] |
+| gpt-oss-120b minus regex | 50 | +0.070 | [+0.010, +0.130] |
+| r16_full minus n300 | 191 | +0.009 | [+0.000, +0.020] |
+| r16_full minus r8 | 191 | +0.000 | [-0.005, +0.005] |
+
+- The fine-tuned model beats both baselines; those CIs exclude 0.
+- Rank 8 vs 16 makes no measurable difference.
+- 300 vs 668 receipts is borderline: the CI touches 0, and 3.6% of resamples are ≤ 0.
+
+## 2. Data
+
+- **Source.** SROIE (ICDAR 2019), text only. Labels come from `jsdnrs/ICDAR2019-SROIE`, but its OCR lines are cut
+  at the first comma. Full OCR lines come from `buthaya/sroie`. Both are pinned to fixed commits and joined on the
+  receipt ID. The join checks line by line that the two copies come from the same OCR (973 of 973 aligned). 14
+  labelled receipts without a clean full-OCR copy are dropped.
+- **Leakage in the official split.** SROIE contains re-scans of the same receipt under different IDs (for example
+  `X51005453729` in train and `X51009453729` in test). In the 973 joined receipts there are 16 duplicate groups
+  (same gold fields or same OCR text). 7 of them have one copy in the official train split and one in the official
+  test split.
+- **Cleaning and split.** I dropped 2 receipts with an empty gold field and 16 duplicates, leaving 955 receipts.
+  These were re-split by document, 70/10/20 with seed 42: **668 train / 96 val / 191 test**. A leakage check fails
+  the build if any ID, OCR text or gold-field set appears in two splits. Split fingerprints (sha256) are checked
+  before training, inference and reporting.
+- **Targets** keep dates and totals exactly as printed (`25/12/2018`, `RM 15.40`). Every method, baselines
+  included, is asked for the printed form, and the evaluator normalises both sides.
+
+## 3. Method
+
+- **Model.** Qwen2.5-1.5B-Instruct loaded in 4-bit NF4 (double quantisation, fp16 compute) on a Colab T4.
+- **LoRA.** Rank 16, alpha 32 (2 × rank), dropout 0.05, on all attention and MLP projections
+  (q, k, v, o, gate, up, down).
+- **Training.** trl `SFTTrainer`, lr 2e-4, cosine schedule with 5% warmup, 3 epochs (252 steps), effective batch 8
+  (2 × 4 gradient accumulation), paged 8-bit AdamW.
+- **Prompt and loss.** Chat template with the instruction and receipt as the user turn and the JSON as the
+  assistant turn. Loss is computed on the assistant answer only. Before training, the script checks on trl's
+  processed data that only answer tokens carry loss and the target is intact.
+- **Truncation.** Max length 1024 tokens. Only the receipt text is shortened, never the JSON target. The middle of
+  the receipt is dropped and the head (60%) and tail (40%) are kept, because company, address and date sit at the
+  top and the total near the bottom. This triggered for 2 train receipts and 1 test receipt. Inference uses the
+  same prompt code and greedy decoding.
+- **Evaluation** (`src/eval.py`):
+  - *Normalised match:* company and address are compared on letters and digits only (uppercase). Dates are
+    converted to ISO, read day-first, and month-first only when day-first is impossible. Totals lose currency
+    markers and thousands separators and are formatted to 2 decimals.
+  - *Strict match:* raw string equality, with only outer whitespace stripped. It shows how much of the score
+    depends on the normalisation.
+  - *F1:* SROIE-style. A wrong value is a false positive and a false negative; an empty value is only a false
+    negative. Micro-F1 over the 4 fields is the headline number.
+  - *Confidence intervals:* percentile bootstrap over documents (1000 resamples, seed 42). Method differences use
+    a paired bootstrap.
+
+## 4. Ablations and which checkpoint was used
+
+Validation loss was computed every 50 steps and a checkpoint saved every 100 steps (and at the last step).
+`load_best_model_at_end` reloads the checkpoint with the lowest val loss, but it only switches to a checkpoint
+whose step had the lowest val loss of all evaluations so far. In all three runs the lowest val loss fell on a
+step without a checkpoint, so no adapter holds the lowest-val-loss weights:
+
+| run | rank | train receipts | steps | adapter used | its val loss | lowest val loss (step) |
+|---|---|---|---|---|---|---|
+| `r16_full` | 16 | 668 | 252 | checkpoint 100 | 0.0381 | 0.0347 (step 150) |
+| `r8` | 8 | 668 | 252 | checkpoint 100 | 0.0393 | 0.0362 (step 150) |
+| `n300` | 16 | 300 | 114 | final step 114 | 0.0468 | 0.0463 (step 50) |
+
+For `r8`, the saved checkpoints at steps 200 and 252 had lower val loss than the one used. All test results are
+for the adapters actually saved. The final adapter, on Hugging Face and served below, is `r16_full`
+checkpoint 100.
+
+## 5. Error analysis (`r16_full`, 191 test receipts)
+
+28 of 764 fields are wrong: address 17, company 6, total 4, date 1. I checked every one against the OCR text:
+
+| cause | count | label noise? |
+|---|---|---|
+| gold label differs from the printed text (typo, repeated phrase, dropped character) | 8 | yes |
+| label follows a different convention from the training labels (brand vs legal entity; total before vs after rounding) | 3 | yes |
+| OCR misread in the input, copied by the model | 5 | no (not fixable from text) |
+| field boundary or which line to use | 8 | mostly no; 3 ambiguous, 1 possibly an incomplete label |
+| genuine model error | 4 | no |
+
+So 11 errors are label noise and only 4 are clear model mistakes. Three examples:
+
+| type | gold | predicted | what happened |
+|---|---|---|---|
+| label noise | 12, JALAN **TAMPOL** 7/4, ... | 12, JALAN **TAMPOI** 7/4, ... | the receipt prints TAMPOI; the label has a typo |
+| OCR error | ... 51200 **KUALA** LUMPUR MALAYSIA | ... 51200 **KUATA** LUMPUR MALAYSIA | the OCR text reads KUATA; the model copied it |
+| model error | total 14.20 | 559 TIGER BEER BOTTLE 660ML | the model returned the item line instead of the amount RM14.20 below it |
+
+All 28 errors with their evidence are in [results/phase4_summary.md](results/phase4_summary.md).
+
+## 6. Serving
+
+- **API** ([app/api.py](app/api.py)): FastAPI, `POST /extract {"text": "..."}`.
+  - The response has `fields` (date as ISO, total with 2 decimals, using the evaluator's parsers) and `raw`
+    (the printed values). Output that isn't a JSON object returns HTTP 502 with the raw model output.
+  - It runs on CPU. 4-bit bitsandbytes needs an NVIDIA GPU, so the base model is loaded unquantised and the
+    adapter is merged into it.
+- **Demo** ([app/demo.py](app/demo.py)): Streamlit text box with two sample test receipts that calls the API and
+  shows the normalised and raw JSON next to the dataset label. The samples are the first two test receipts the
+  model got fully right, so they are showcase examples.
+- **Docker:** [Dockerfile](Dockerfile) for the API (CPU).
+
+**Speed: per receipt, one request at a time.**
+
+| setup | latency | notes |
+|---|---|---|
+| gpt-oss-120b API (Groq) | 1.01 s (mean) | network call; $0.2839 per 1k docs at Groq list price |
+| fine-tuned, Colab T4, 4-bit, batch 1 | 9.71 s (mean, 50 receipts) | 1.67 s per receipt as throughput at batch 8 |
+| fine-tuned, laptop CPU (i5-1235U), float32 | 45.5 s (median, 5 receipts) | peak RAM 6.8 GB |
+| fine-tuned, laptop CPU, bfloat16 | 91.8 s (median, 5 receipts) | peak RAM 3.8 GB; no native bf16 on this CPU |
+| regex | 0.20 ms (mean) | laptop |
+
+- CPU generation is limited by memory bandwidth, so more threads barely help.
+- On those 5 receipts the CPU outputs gave the same field values as the scored GPU run.
+- The fine-tuned model ran self-hosted on a free Colab T4, so no cost per 1k docs is given for it.
+- Files: `results/cpu_benchmark.json`, `results/cpu_benchmark_bf16.json`.
+
+## 7. Limitations
+
+- **One dataset:** Malaysian shop receipts from SROIE. Other layouts, languages and invoices are untested.
+- **Text only:** the input is OCR text; there is no OCR or image pipeline, and OCR misreadings pass straight
+  through.
+- **Small test set** (191 receipts): differences of about 0.01 F1 are within noise (see the CIs).
+- **One seed per run:** the ablations were not repeated with other seeds.
+- **Limited API baseline:** only the first 50 test receipts, with 2 few-shot examples and one model
+  (gpt-oss-120b, reasoning effort low).
+- **Error causes** were judged from the OCR text only; the receipt images were not checked. Only `r16_full`'s
+  errors were reviewed, and no score was adjusted for label noise.
+- **Checkpoint selection:** the adapters are not the lowest-val-loss checkpoints (section 4).
+- **Dataset terms:** SROIE was released for the ICDAR 2019 competition. Check its terms before any use beyond
+  research and education.
+
+## 8. Reproduce
+
+**Laptop** (data, evaluation, baselines, reports, serving):
 
 ```bash
-python -m venv .venv && .venv/Scripts/activate      # Windows; use .venv/bin/activate on Linux/macOS
+python -m venv .venv && .venv/Scripts/activate        # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-python -m src.data                                   # download SROIE, split by document, leakage check
-pytest                                               # unit tests
+python -m src.data                                     # download, join, dedupe, split, leakage check
+pytest
 python -m src.baseline_regex --split test
 python -m src.eval --pred results/regex_test.jsonl --run_name regex_test191
+python -m src.baseline_api                             # needs GROQ_API_KEY; first 50 test docs, paced
+python -m src.phase2_summary                           # baselines report
+python -m src.phase4_summary                           # final report (needs the Colab result files)
 ```
 
-## Run in Colab (training and fine-tuned evaluation)
-
-Use a GPU runtime: **Runtime > Change runtime type > T4 GPU**. Checkpoints and adapters go to
-Google Drive because Colab runtimes disconnect.
-
-```python
-from google.colab import drive
-drive.mount("/content/drive")
-```
+**Colab** (T4 GPU; checkpoints go to Google Drive because runtimes disconnect):
 
 ```bash
 !git clone https://github.com/<your-github-username>/doc-extract-qlora.git
 %cd doc-extract-qlora
 !pip install -q -r requirements-train.txt
+!python -m src.train --run_name smoke --max_examples 300 --epochs 1 --output_dir /content/drive/MyDrive/doc-extract/smoke
+!python -m src.train --run_name r16_full --rank 16 --output_dir /content/drive/MyDrive/doc-extract/r16_full
+!python -m src.train --run_name r8 --rank 8 --output_dir /content/drive/MyDrive/doc-extract/r8
+!python -m src.train --run_name n300 --rank 16 --max_examples 300 --output_dir /content/drive/MyDrive/doc-extract/n300
+!python -m src.infer --adapter /content/drive/MyDrive/doc-extract/r16_full/adapter --run_name r16_full
 ```
 
-`data/` is not in git. `train.py` and `infer.py` rebuild it with `src/data.py` on first use and
-stop if the split fingerprints differ from the ones the baselines were scored on
-(`EXPECTED_FINGERPRINTS` in `src/data.py`).
+- Mount Drive first (`from google.colab import drive; drive.mount("/content/drive")`).
+- Add `--resume` to continue after a disconnect.
+- `data/` is rebuilt automatically, and the scripts stop if the split fingerprints differ.
+- `infer.py` writes `results/<run>_test.jsonl` and scores all 191 docs and the first 50. Add `--batch_size 1` for
+  single-request latency.
+- Copy `results/` back to the repo; this repo keeps the Colab outputs in `results/doc-extract/`.
 
-**1. Smoke test (always first): 300 examples, 1 epoch**
-
-```bash
-!python -m src.train --run_name smoke --max_examples 300 --epochs 1 \
-    --output_dir /content/drive/MyDrive/doc-extract-qlora/smoke
-```
-
-Before training starts it prints `[train] verified ... target intact` and `[val] verified ...`:
-every example fits `--max_seq_length` and the loss covers only the JSON answer. If it stops at
-that check, the installed trl version processes data differently; reinstall
-`requirements-train.txt`.
-
-**2. Full run (rank 16, all 668 train receipts)**
-
-```bash
-!python -m src.train --run_name r16_full --rank 16 \
-    --output_dir /content/drive/MyDrive/doc-extract-qlora/r16_full
-```
-
-After a disconnect, run the same command again with `--resume` (it continues from the last
-checkpoint in `--output_dir`; checkpoints are saved every 100 steps, val loss every 50).
-
-**Which weights are saved.** A full run is 252 optimizer steps: 668 receipts, effective batch 8,
-84 steps per epoch, 3 epochs. Validation loss is computed at steps 50, 100, 150, 200, 250 and 252.
-Checkpoints are saved at steps 100, 200 and 252. Because `load_best_model_at_end` is on, the
-Trainer reloads a saved checkpoint before `outputs/<run_name>/adapter` is written, so the adapter
-isn't necessarily the last step. The checkpoint used is recorded as `best_checkpoint` in
-`results/<run_name>_log.json`; `null` means the final step. Its validation loss is
-`final_eval_loss`. Caveat (transformers 5.27): the Trainer only switches to a checkpoint whose
-step had the lowest validation loss of all evaluations so far. If the lowest loss falls on a step
-without a checkpoint (50, 150, 250), it keeps the previous choice, or the final step if there was
-none. So `best_eval_loss` can be lower than `final_eval_loss`. The test results are always for the
-adapter that was saved.
-
-**3. Predict and score the test split**
-
-```bash
-!python -m src.infer --adapter /content/drive/MyDrive/doc-extract-qlora/r16_full/adapter --run_name r16_full
-```
-
-This writes `results/r16_full_test.jsonl` and scores it with `src/eval.py` on all 191 test docs
-(`results/r16_full_test191.json`) and on the first 50 (`results/r16_full_test50.json`, the same
-docs as the API baseline). Add `--batch_size 1` for single-request latency comparable to the API.
-
-**4. Keep the results** (the clone in `/content` is wiped when the runtime resets)
-
-```bash
-!cp results/r16_full_* /content/drive/MyDrive/doc-extract-qlora/r16_full/
-```
-
-Then copy them into `results/` in your local repo. `*_log.json` holds the train and val loss
-curves; a copy is also written to `--output_dir` during training.
-
-**Ablations** (same commands, different flags):
-
-| run | flags |
-|---|---|
-| `r8_full` | `--rank 8` |
-| `r16_300` | `--rank 16 --max_examples 300` |
-
-**Training flags:** `--rank` (default 16; LoRA alpha = 2 x rank), `--lr` (2e-4), `--epochs` (3),
-`--max_examples`, `--max_seq_length` (1024; only the receipt text is truncated, never the JSON
-target), `--output_dir`, `--run_name`, `--resume`.
-
-**Laptop check without a GPU** (verifies the trl data pipeline, no training; needs CPU torch
-and `requirements-train.txt` except bitsandbytes):
-
-```bash
-python -m src.train --run_name check --check_data_only
-```
-
-## Serving (API, demo, Docker)
-
-The final adapter is `r16_full` (checkpoint 100), in `adapter_best/adapter/` locally (not in git).
-
-**API** (`app/api.py`): `POST /extract` with `{"text": "<receipt OCR text>"}`. It runs on CPU: the
-adapter was trained on a 4-bit base, but 4-bit bitsandbytes needs an NVIDIA GPU, so the base model
-is loaded unquantised and the adapter is merged into it.
+**Serving:**
 
 ```bash
 pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-serve.txt
 ADAPTER_PATH=adapter_best/adapter uvicorn app.api:app --port 8000      # PowerShell: $env:ADAPTER_PATH="adapter_best/adapter"
-```
-
-Example response (real CPU output for test receipt X00016469622, the demo's first sample). `fields`
-has the date as ISO and the total with 2 decimals (eval.py's parsers); `raw` is what the model
-printed. Output that is not a JSON object returns HTTP 502 with the raw model output.
-
-```json
-{
-  "fields": {"company": "YONGFATT ENTERPRISE", "date": "2018-12-25",
-             "address": "NO 122.124 JALAN DEDAP 13 81100 JOHOR BAHRU", "total": "80.90"},
-  "raw":    {"company": "YONGFATT ENTERPRISE", "date": "25/12/2018",
-             "address": "NO 122.124 JALAN DEDAP 13 81100 JOHOR BAHRU", "total": "80.90"},
-  "warnings": [], "prompt_truncated": false, "new_tokens": 72, "latency_s": 40.096
-}
-```
-
-**CPU speed: slow.** Measured with `python -m scripts.benchmark_cpu` (the API's own model code, one
-request at a time, first 5 test receipts) on a laptop with an Intel Core i5-1235U and 16 GB RAM:
-
-| setting | load time | latency per receipt (median, min to max) | generated tokens / s | peak RAM |
-|---|---|---|---|---|
-| float32 (default) | 31 s | 45.5 s (37.3 to 48.1) | 1.83 | 6.8 GB |
-| bfloat16 (`DTYPE=bfloat16`) | 28 s | 91.8 s (87.8 to 99.8) | 0.87 | 3.8 GB |
-| for comparison: Colab T4, 4-bit, batch 1 (Phase 4) | | 9.71 s (mean, 50 receipts) | | |
-
-- Generation is limited by memory bandwidth (every new token reads all the weights), so more CPU
-  threads barely help: 4 threads ran as fast as 10, 2 threads took 72 s. bfloat16 halves the memory
-  but is slower on CPUs without native bf16 instructions.
-- On these 5 receipts the CPU outputs gave the same field values as the scored Colab run (20/20
-  fields after normalisation; 1 of 5 outputs differs in one punctuation mark). That is a spot check,
-  not a re-evaluation of the test set. Files: `results/cpu_benchmark.json`, `results/cpu_benchmark_bf16.json`.
-
-**Demo** (`app/demo.py`, needs the API running): `streamlit run app/demo.py`. It has a text box, two
-sample test receipts (`app/samples.json`, the first two test receipts the model got fully right) and
-shows the normalised and raw JSON next to the dataset label. Set `API_URL` if the API is not on
-`http://localhost:8000`.
-
-**Docker** (API only, CPU):
-
-```bash
+streamlit run app/demo.py                                               # second terminal
+python -m scripts.benchmark_cpu --n 5                                   # CPU speed and RAM
 docker build -t doc-extract-api .
 docker run --rm -p 8000:8000 -v "$(pwd)/adapter_best/adapter:/adapter:ro" -v hf-cache:/models/hf doc-extract-api
+python -m scripts.upload_adapter --repo_id Alpha306/qwen2.5-1.5b-sroie-receipts-qlora --dry_run
 ```
 
-The base model (~3 GB) is downloaded into the `hf-cache` volume on first start. The container needs
-about 7 GB of RAM with float32; add `-e DTYPE=bfloat16` for about 4 GB (and half the speed).
+- The API defaults to float32; set `DTYPE=bfloat16` for about half the RAM and half the speed.
+- The upload script reads `HF_TOKEN` from the environment only.
 
-**Hugging Face upload** (`scripts/upload_adapter.py`): builds a model card from the result files.
-Preview first, then upload with a write token in `HF_TOKEN` (environment only):
+## Repository
 
-```bash
-python -m scripts.upload_adapter --repo_id <hf-username>/qwen2.5-1.5b-sroie-receipts-qlora --dry_run
-python -m scripts.upload_adapter --repo_id <hf-username>/qwen2.5-1.5b-sroie-receipts-qlora
-```
+`src/` data, evaluation, baselines, training, inference, reports · `app/` API and demo · `scripts/` HF upload,
+CPU benchmark · `tests/` pytest · `results/` metrics and reports (Colab outputs in `results/doc-extract/`).
