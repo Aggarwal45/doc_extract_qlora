@@ -58,6 +58,18 @@ that check, the installed trl version processes data differently; reinstall
 After a disconnect, run the same command again with `--resume` (it continues from the last
 checkpoint in `--output_dir`; checkpoints are saved every 100 steps, val loss every 50).
 
+**Which weights are saved.** A full run is 252 optimizer steps: 668 receipts, effective batch 8,
+84 steps per epoch, 3 epochs. Validation loss is computed at steps 50, 100, 150, 200, 250 and 252.
+Checkpoints are saved at steps 100, 200 and 252. Because `load_best_model_at_end` is on, the
+Trainer reloads a saved checkpoint before `outputs/<run_name>/adapter` is written, so the adapter
+isn't necessarily the last step. The checkpoint used is recorded as `best_checkpoint` in
+`results/<run_name>_log.json`; `null` means the final step. Its validation loss is
+`final_eval_loss`. Caveat (transformers 5.27): the Trainer only switches to a checkpoint whose
+step had the lowest validation loss of all evaluations so far. If the lowest loss falls on a step
+without a checkpoint (50, 150, 250), it keeps the previous choice, or the final step if there was
+none. So `best_eval_loss` can be lower than `final_eval_loss`. The test results are always for the
+adapter that was saved.
+
 **3. Predict and score the test split**
 
 ```bash

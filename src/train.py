@@ -24,8 +24,12 @@ Design choices
   examples, so "eval every 50 / save every 100 steps" gives several points per run.
 - Cosine schedule with 5% warmup, lr 2e-4 (a standard LoRA learning rate).
 - Eval on val every 50 steps; checkpoints every 100 steps to --output_dir (put it on Google
-  Drive in Colab). load_best_model_at_end keeps the saved checkpoint with the lowest val
-  loss, which guards against overfitting in later epochs.
+  Drive in Colab); the final step is also saved. load_best_model_at_end reloads a saved
+  checkpoint before the adapter is written, but (transformers 5.27) it only switches to a
+  checkpoint whose step had the lowest val loss of all evals so far. If the lowest val loss
+  falls on a step without a checkpoint (e.g. 50, 150, 250), it keeps the previous choice, or
+  the final-step weights if none was chosen. So the adapter is not always the lowest-val-loss
+  checkpoint; the one used is logged as best_checkpoint (null = final step).
 - Train/val loss history is written to results/<run_name>_log.json (and a copy in
   --output_dir) after every log/eval event, so it survives a Colab disconnect.
 """
@@ -263,7 +267,8 @@ def main(argv=None) -> None:
 
     t0 = time.time()
     trainer.train(resume_from_checkpoint=resume)
-    final_eval = trainer.evaluate()  # with load_best_model_at_end this is the best checkpoint's val loss
+    final_eval = trainer.evaluate()  # val loss of the weights actually saved below (checkpoint reloaded by
+    # load_best_model_at_end, or final step); can be above best_eval_loss if the min was at an unsaved step
     minutes = (time.time() - t0) / 60
 
     adapter_dir = Path(args.output_dir) / "adapter"
